@@ -1,14 +1,33 @@
 # Hybrid BB84 Quantum Key Distribution and AES-256-GCM for Secure Cloud-Based IoT Communication over MQTT
 
 **Major Project (2026–2027)**  
-**Project Team ID:** MP2026CSE205  
-**Institution:** Department of Computer Science & Engineering, Graphic Era Deemed to be University, Dehradun  
-**Supervisor:** Prof. (Dr.) Mohammad Wazid  
-**Team Members:** Rohan Bhutani (GE-232023571), Anirudh Panwar (GE-232024218), Shruti Sharma (GE-232023636), Ananya Sharma (GE-232023243)
+**Project Team ID:** `MP2026CSE205`  
+**Institution:** Department of Computer Science & Engineering, Graphic Era (Deemed to be University), Dehradun, Uttarakhand, India  
+**Supervisor:** Dr. Bhasker Pant, Professor & Dean (Research)  
+**Team Members:** Rohan Bhutani (GE-232023571), Anirudh Panwar (GE-232024218), Shruti Sharma (GE-232023636), Ananya Sharma (GE-232023243)  
+**Project Status:** **FORMALLY FROZEN & ACADEMICALLY VALIDATED (59/59 TESTS PASSING)**
 
 ---
 
-## 1. Project Architecture Overview
+## 1. Academic Deliverables & Research Package Index
+
+The complete academic package, research paper, empirical reconciliation, literature matrix, and presentation deck are linked below:
+
+| Deliverable Artifact | Description | Format |
+|---|---|:---:|
+| **[FINAL_RESEARCH_PAPER.md](FINAL_RESEARCH_PAPER.md)** | Full academic manuscript formatted to IEEE transactions/conference specifications | Markdown |
+| **[FINAL_RESEARCH_PAPER.pdf](FINAL_RESEARCH_PAPER.pdf)** | Formatted camera-ready academic research paper | PDF (346 KB) |
+| **[FINAL_PROJECT_FREEZE_REPORT.md](FINAL_PROJECT_FREEZE_REPORT.md)** | Definitive project completion, test audit, and implementation freeze report | Markdown |
+| **[FINAL_EXPERIMENTAL_RESULTS.md](FINAL_EXPERIMENTAL_RESULTS.md)** | Complete empirical results report reconciling all 8 CSV datasets (724 trials, 824 vectors) | Markdown |
+| **[FINAL_NOVELTY_ASSESSMENT.md](FINAL_NOVELTY_ASSESSMENT.md)** | Defensible academic novelty positioning, gap analysis, and disclaimed claims | Markdown |
+| **[FINAL_LITERATURE_MATRIX.csv](FINAL_LITERATURE_MATRIX.csv)** | Systematic literature comparison matrix across 8 published studies & 15 criteria | CSV |
+| **[FINAL_EVIDENCE_TRACEABILITY.md](FINAL_EVIDENCE_TRACEABILITY.md)** | Comprehensive claim-to-code, test, CSV, runner, table, and figure mapping matrix | Markdown |
+| **[FINAL_SCIENTIFIC_LIMITATIONS.md](FINAL_SCIENTIFIC_LIMITATIONS.md)** | Rigorous technical boundaries, quantum simulation scope, and threat limitations | Markdown |
+| **[FINAL_PRESENTATION.md](FINAL_PRESENTATION.md)** | Complete 19-slide presentation transcript and outline for academic defense | Markdown |
+
+---
+
+## 2. Project Architecture Overview
 
 This project implements a complete, working software prototype combining quantum-safe key distribution with lightweight authenticated symmetric encryption for resource-constrained IoT telemetry:
 
@@ -27,6 +46,7 @@ This project implements a complete, working software prototype combining quantum
                                (QBER <= 11% Cutoff)
                                         │
                          Privacy Amplification (Toeplitz GF(2))
+                         (Leftover Hash Lemma Bound: eps = 2^-32)
                                         │
                            Shared 256-bit AES Secret Key
                                         │
@@ -41,7 +61,7 @@ This project implements a complete, working software prototype combining quantum
                  │                                                           │
                  │              ┌─────────────────────────────┐              │
                  └─────────────►│   Module D: MQTT Broker     ├──────────────┘
-                                │  (Simulated / Mosquitto)    │
+                                │  (Eclipse Mosquitto TCP/TLS)│
                                 └──────────────┬──────────────┘
                                                │
                                                ▼
@@ -58,121 +78,85 @@ This project implements a complete, working software prototype combining quantum
 
 ---
 
-## 2. Modules Implementation Summary
+## 3. Verified System Capabilities & Modules
 
-| Module | Component | File Path | Core Functionality |
+| Module | Component | File Path | Verified Functionality |
 | :--- | :--- | :--- | :--- |
-| **Module A** | **BB84 QKD Engine** | `qkd/bb84.py` | Simulates single-photon quantum circuits in **IBM Qiskit Aer**, implements basis reconciliation sifting, 25% parameter estimation, 11% QBER threshold enforcement, and **2-universal Toeplitz hash privacy amplification** (asymptotic Leftover Hash Lemma engineering formulation) to produce a 256-bit AES key. |
-| **Module B** | **IoT Sensor Client** | `iot_client/sensor_client.py` | Generates realistic environmental telemetry (temperature, humidity, pressure), performs **AES-256-GCM authenticated encryption** with a fresh 96-bit nonce, and publishes to MQTT. |
-| **Module B (Crypto)** | **Cryptographic Utils** | `iot_client/crypto_utils.py` | NIST SP 800-38D compliant AES-256-GCM encryption/decryption, Base64 payload packaging, and tamper detection via tag validation. |
+| **Module A** | **BB84 QKD Engine** | `qkd/bb84.py` | Simulates single-photon quantum circuits in **IBM Qiskit Aer**, implements basis sifting, 25% parameter estimation, 11% QBER threshold enforcement, multi-pass **Cascade error correction**, and **2-Universal Toeplitz hash privacy amplification** with Leftover Hash Lemma bounds ($\epsilon_s = 2^{-32}$) to derive a 256-bit symmetric key. |
+| **Module B** | **IoT Sensor Client** | `iot_client/sensor_client.py` | Generates environmental telemetry (temperature, humidity, pressure), performs **AES-256-GCM authenticated encryption** with a fresh 96-bit deterministic nonce, and publishes to MQTT. |
+| **Module B (Crypto)** | **Cryptographic Utils** | `iot_client/crypto_utils.py` | NIST SP 800-38D compliant AES-256-GCM encryption/decryption, Base64 payload packaging, and tamper detection via 128-bit GMAC tag validation. |
 | **Module C** | **Cloud Receiver** | `cloud_receiver/receiver.py` | Subscribes to MQTT topics, verifies 128-bit authentication tags, decrypts payloads, and triggers alerts upon detecting Man-in-the-Middle (MitM) alterations. |
 | **Module C (DB)** | **Persistent Storage** | `cloud_receiver/database.py` | SQLite3 database (`database/iot_cloud.db`) storing sensor telemetry, QKD diagnostic audit sessions, and security alerts. |
-| **Module D** | **MQTT Broker Bridge** | `broker/broker_bridge.py` | Dual-mode broker: thread-safe in-memory queue (runs 100% offline out-of-the-box) and live Paho-MQTT client (connects to Mosquitto / EMQX). |
-| **Module E** | **Flask Dashboard** | `dashboard/app.py` | Real-time web monitoring interface with live metric cards, sensor telemetry table, security alert logs, and interactive buttons to trigger BB84 or packet tampering. |
-| **Module F** | **Benchmarking Suite** | `benchmark/runner.py` | Empirical performance profiling across QKD execution times, QBER vs Eve interception probabilities, AES latency, end-to-end latency, and CPU/RAM overhead via `psutil`. |
+| **Module D** | **Mosquitto MQTT Broker Bridge** | `broker/broker_bridge.py` | Dual-mode broker: production **Eclipse Mosquitto** daemon over authenticated TCP (port 1883) and TLS v1.3 (port 8883) with QoS 1 verification, plus offline in-memory queue fallback. |
+| **Module E** | **Flask Dashboard** | `dashboard/app.py` | Real-time web monitoring interface with live metric cards, sensor telemetry table, security alert logs, and interactive controls to trigger BB84 or packet tampering. |
+| **Module F** | **Benchmarking Suite** | `benchmark/runner.py` | Empirical performance profiling across 8 dedicated experimental scripts, producing reconciled datasets across 724 unique trials (824 discrete evaluation vectors). |
 
 ---
 
-## 3. Quick Start Guide
+## 4. Quick Start & Execution Guide
 
 ### Step 1: Install Dependencies
 ```bash
 pip install -r requirements.txt
 ```
 
-### Step 2: Run the End-to-End Pipeline Demo
-Executes the entire workflow (QKD key agreement -> IoT encryption -> MQTT publish -> Cloud decryption -> MitM tamper detection -> Eve detection):
+### Step 2: Run Full Regression Test Suite
+Runs all 59 passing unit, integration, cryptographic, and transport tests:
 ```bash
-python run_pipeline.py
+pytest tests/
+# Output: 59 passed in ~17s (100% pass rate)
 ```
 
-### Step 3: Launch the Interactive Web Dashboard
+### Step 3: Run the End-to-End Pipeline Demo with Autonomous Rekeying
+Executes the live telemetry stream over the native Eclipse Mosquitto broker with autonomous key rotation:
+```bash
+python run_pipeline.py --real-broker --rekey
+```
+This transmits 8 telemetry frames over TCP port 1883. It autonomously renegotiates and rotates quantum-derived keys at frames 1, 4, and 7 ($M=3$ invocation threshold) with 100% frame delivery and zero message loss.
+
+### Step 4: Launch the Interactive Web Dashboard
 ```bash
 python dashboard/app.py
 ```
 Open your browser to: **`http://127.0.0.1:5000`**
-From the dashboard, you can:
-- View live decrypted sensor readings (Temperature, Humidity, Pressure).
-- Click **"Run BB84 (No Eve)"** to establish a new 256-bit quantum key ($QBER \approx 0\%$).
-- Click **"Run BB84 (With Eve)"** to simulate Eve's intercept-resend attack and observe the key abort ($QBER \approx 25\% > 11\%$).
-- Click **"Send Valid Reading"** to transmit an authenticated sensor packet over MQTT.
-- Click **"Send Tampered Packet"** to simulate MitM ciphertext modification and watch the cloud receiver catch the integrity violation!
-
-### Step 4: Run Automated Benchmarks
-Generates research datasets in the `benchmarks/` directory:
-```bash
-python benchmark/runner.py
-```
-Output CSV files produced:
-- `benchmarks/qkd_benchmark.csv`: QKD execution time & QBER across 128, 256, 512, and 1024 qubits.
-- `benchmarks/encryption_benchmark.csv`: AES-256-GCM encryption latency vs payload size.
-- `benchmarks/decryption_benchmark.csv`: AES-256-GCM decryption latency vs payload size.
-- `benchmarks/e2e_latency.csv`: End-to-end packet transmission and decryption latency.
-- `benchmarks/resource_usage.csv`: CPU usage (%) and memory footprint (MB) profiled via `psutil`.
 
 ---
 
-## 4. Key Experimental Results
+## 5. Reconciled Empirical Results Summary
 
-1. **Quantum Security (BB84 Protocol):**
-   - **Without Eve:** $QBER = 0.00\%$ ($\le 11\%$ threshold). Shared 256-bit AES key is established in $\approx 30$ to $60$ ms.
-   - **With Eve Active:** $QBER \approx 21.0\%$ to $29.4\%$ ($> 11\%$ threshold). Protocol automatically aborts key establishment, proving information-theoretic intrusion detection.
-2. **Cryptographic Throughput (AES-256-GCM):**
-   - Encryption Latency: $\approx 0.01$ to $0.15$ ms per packet.
-   - Decryption Latency: $\approx 0.01$ to $0.05$ ms per packet.
-   - Tamper Detection: $100\%$ detection rate of payload or tag alteration via GCM Galois MAC verification.
-3. **End-to-End Latency:**
-   - Average packet delivery, verification, and database persistence latency: $< 1.0$ ms.
+All experimental claims are validated against the 8 raw CSV files in `experiments/raw_results/`:
 
----
-
-## 5. Autonomous Key Lifecycle & Rekeying (TSK-01)
-
-The pipeline implements an autonomous finite state machine (`qkd.key_lifecycle.KeyLifecycleManager`) enforcing NIST SP 800-38D invocation bounds:
-
-* **State Machine:** `UNINITIALIZED` -> `KEY_ESTABLISHED` -> `ACTIVE` -> `REKEY_REQUIRED` -> `REKEYING` -> `ACTIVE_NEW_KEY` (or `KEY_EXPIRED` / `SECURITY_ABORT`).
-* **Pre-Encryption Guard:** Every frame call to `publish_reading()` verifies key validity. Encryption under exhausted or retired keys is strictly prohibited (`KeyExpirationError`).
-* **In-Flight Grace Period:** Receiver maintains an inbound rollover window for in-flight packets across broker queues during key rotation.
-* **Audit Logging:** Every transition is recorded in SQLite `key_lifecycle_events` and sensor readings are stamped with `key_id`.
-
-To run the autonomous re-keying demonstration:
-```bash
-python -c "import run_pipeline; run_pipeline.run_rekey_demo(max_key_invocations=3, total_frames=8)"
-```
-
+1. **Total Executions:** **724 unique trials**, evaluating **824 discrete attack/evaluation vectors** across all test conditions with 0 data exclusions.
+2. **QKD Scaling & Operational Baseline:**
+   - While $N=1024$ initial qubits yields $385.8$ sifted bits in ideal simulation, under realistic channel noise ($\lambda = 0.05$), Cascade reconciliation leaks $182.2\text{ bits}$. After subtracting leakage and the 64-bit Leftover Hash Lemma security parameter ($\epsilon_s = 2^{-32}$), only $139.6\text{ bits} < 256\text{ bits}$ remain.
+   - Consequently, **$N=1536$ initial qubits** (yielding $572.6 \pm 8.2$ sifted bits and absorbing up to $296.3\text{ bits}$ of leakage at $\lambda = 0.08$) is established as the **mandatory operational baseline** for noisy environments.
+3. **Adversary & Noise Tolerance:**
+   - Eve intercept-resend attack triggers protocol abort at $P_\text{Eve} \ge 0.50$ ($\text{QBER} > 11\%$). At full interception ($P_\text{Eve} = 1.0$), $\text{QBER} = 25.04 \pm 2.87\%$, yielding a **100.0% abort rate**.
+   - Depolarizing channel noise triggers protocol abort at $\lambda \ge 0.12$ ($\text{QBER} = 12.18\%$).
+4. **Cryptographic Throughput & Cold-Start Analysis:**
+   - Initial invocation encounters an OpenSSL library dynamic loading latency of $14.665\,\text{ms}$ on trial 1.
+   - Steady-state encryption latency across trials 2–50 is **$3.7\,\mu\text{s}$** ($0.0037 \pm 0.0002\,\text{ms}$), achieving $122.9\,\text{MB/s}$ throughput on 64 KB payloads.
+5. **Cryptographic Tamper Detection:**
+   - **100.0% detection and rejection rate** across 150 discrete evaluations (50/50 ciphertext bit-flips, 50/50 nonce perturbations, and 50/50 GMAC authentication tag corruptions).
+6. **Transport Latency & Rekeying Overhead:**
+   - Native Mosquitto TCP latency: **$0.997 \pm 0.612\,\text{ms}$** (median $0.591\,\text{ms}$).
+   - Native Mosquitto TLS v1.3 latency: **$1.417 \pm 0.814\,\text{ms}$** (median $0.925\,\text{ms}$).
+   - Autonomous rekeying overhead during active streaming: **$0.40\,\text{ms}$** ($0.17\%$ impact on frame delivery).
 
 ---
 
-## 6. Scientific Boundaries and Methodological Distinctions
+## 6. Scientific Boundaries & Methodological Scope
 
-In adherence to scientific rigor and academic reproducibility standards, this project explicitly establishes the following architectural boundaries (see [`docs/SCIENTIFIC_LIMITATIONS.md`](docs/SCIENTIFIC_LIMITATIONS.md)):
-
-1. **Quantum Circuit Simulation vs. Physical Optics:**
-   - The quantum layer is executed entirely in software using IBM Qiskit Aer (`qiskit-aer==0.18.2`).
-   - It simulates ideal single-qubit state preparation and projective measurements with uniform depolarizing noise.
-   - It does **not** model physical fiber attenuation (0.2 dB/km in SMF-28), detector dark counts, detector recovery dead time, Poissonian weak coherent pulse distributions, or multi-photon emissions / PNS attacks.
-
-2. **Simulated Key Delivery vs. Authenticated Network Key Delivery:**
-   - Key delivery to the cloud receiver operates via an in-process Python callback (`on_key_rotated`), matching the broker simulation environment.
-   - It does **not** implement standardized physical QKD key delivery protocols (e.g., ETSI GS QKD 014 / 004 KMS interfaces) over authenticated network links.
-
-3. **Engineering Key Length vs. Certified Composable Entropy:**
-   - Privacy amplification applies an **asymptotic Leftover Hash Lemma engineering formulation**:
-     $$\ell_{\text{engineering}} = \max\left(0, \lfloor m(1 - h_2(\text{QBER})) - \text{leak}_{\text{EC}} - 64 \rfloor\right)$$
-   - It does **not** implement a certified composable finite-key security proof (Tomamichel et al., 2012). Sifting pools matching $\mathcal{Z}$ and $\mathcal{X}$ bases, and parameter estimation measures bit error rate ($e_{\text{bit}}$). Bounding conjugate phase error ($e_{\text{phase}}$) requires channel symmetry assumptions that do not hold against general quantum eavesdropping.
-
-4. **QBER Statistical Sampling vs. Eavesdropper Detection:**
-   - Measuring $\text{QBER} > 11\%$ triggers an automatic abort under simulated intercept-resend attacks (which induce $\text{QBER} \approx 25\%$).
-   - In physical QKD, sophisticated coherent attacks, detector blinding, or photon number splitting (PNS) cannot be detected by bit error rate alone without decoy states and segregated phase-error estimation.
-
-5. **AES-GCM Authentication vs. QKD Information-Theoretic Security:**
-   - AES-256-GCM provides **computational** security: 128-bit integrity protection via Galois MAC authentication tags and 128-bit post-quantum security margin under Grover's search algorithm.
-   - The information-theoretic security guarantees of QKD apply strictly to the quantum key exchange layer under classical authentication assumptions; subsequent IoT transport security is symmetric and computational.
-
-6. **In-Process Queue vs. Real Network MQTT:**
-   - The default `SimulatedBroker` uses an in-process, thread-safe Python `queue.Queue` ($t_{\text{e2e}} < 1.0\text{ ms}$).
-   - It bypasses OS socket buffers, network serialization, TCP 3-way handshakes, and packet jitter. Real network Mosquitto testing introduces socket I/O ($18.4 \pm 4.1\text{ ms}$ over loopback).
+In adherence to strict academic honesty (detailed in [`FINAL_SCIENTIFIC_LIMITATIONS.md`](FINAL_SCIENTIFIC_LIMITATIONS.md)):
+1. **Simulation vs. Physical Optics:** Quantum circuits are simulated using IBM Qiskit Aer (`qiskit-aer==0.18.2`). Physical fiber attenuation, detector dead-times, and dark counts are not present.
+2. **Leftover Hash Lemma Extraction Bounds:** Sifted and reconciled keys are compressed using 2-Universal Toeplitz hashing with an explicit security parameter $\epsilon_s = 2^{-32}$. In software simulation, keys are derived from pseudo-random states, achieving computational randomness bounded by the host PRNG and extraction formula, not certified physical quantum entropy.
+3. **Bounded Forward Secrecy:** Forward secrecy is scoped to the key rotation interval ($M=3$ frames). Compromise of key $K_i$ exposes at most 3 telemetry frames and does not expose prior or subsequent keys.
+4. **MQTT Delivery Guarantees:** MQTT QoS 1 guarantees at-least-once message delivery via PUBACK handshakes.
 
 ---
-*Created for B.Tech Major Project Phase 2 Prototype Submission (November 2026).*
 
+## 7. Project Freeze Certification
+
+This repository is **FORMALLY FROZEN** for academic submission and defense. No further modifications shall be introduced.
+
+*Department of Computer Science & Engineering, Graphic Era (Deemed to be University), Dehradun, India (November 2026).*

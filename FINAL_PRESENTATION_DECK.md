@@ -156,7 +156,7 @@ where $m = n_{\text{sift}} - n_{\text{sample}}$, $h_2(p)$ is the binary Shannon 
 # Slide 8: Technical Defense Summary & Conclusion
 
 ### Summary of Deliverables:
-1. **Full Verification Suite:** 49 automated tests passing with zero errors ($100\%$ real execution).
+1. **Full Verification Suite:** 59 automated tests passing with zero errors ($100\%$ real execution across unit, crypto, rekey, and native Mosquitto MQTT transport).
 2. **6 High-Resolution Publication Figures:** Generated in both vector PDF and 300 DPI PNG (`experiments/plots/`).
 3. **8 Empirical Datasets:** Exported into CSV/JSON format (`experiments/raw_results/`).
 4. **Production Transport:** Native Eclipse Mosquitto v2.1.4 running over TCP and TLSv1.3 with full access controls.

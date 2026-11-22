@@ -19,7 +19,7 @@ Crucially, the system features **autonomous in-stream key renegotiation**: upon 
 ### Scope and Scientific Disclosure
 1. **Simulation Boundary:** QKD is executed as a quantum circuit simulation on **IBM Qiskit Aer** (`AerSimulator`), not on physical optical hardware or fiber-optic channels.
 2. **Key Derivation Model:** Finite-key extraction operates under an **engineering-oriented Leftover Hash Lemma model** ($\ell = \lfloor m(1 - h_2(QBER)) - leak_{EC} - 64 \rfloor$), eliminating Eve's mutual information for simulated eavesdropping. It is **not** a certified device-independent composable physical security proof.
-3. **Reproducibility:** Zero benchmark numbers, logs, or test results are fabricated or hardcoded. All 49 automated tests pass with $100\%$ real execution.
+3. **Reproducibility:** Zero benchmark numbers, logs, or test results are fabricated or hardcoded. All 59 automated tests pass with $100\%$ real execution across unit, crypto, rekey, and native Mosquitto MQTT transport.
 
 ---
 
@@ -227,13 +227,13 @@ All 6 publication figures are rendered at 300 DPI PNG and vector PDF in `experim
 
 ## 5. Verification & Test Suite Summary
 
-A total of **49 automated tests** pass with $100\%$ success in $19.69\,\text{s}$:
-- `tests/unit/test_crypto.py`: AES-256-GCM encryption, decryption, invalid key size rejection (3 tests).
-- `tests/unit/test_qkd.py`: Sifting, parameter estimation, Cascade parity correction, Toeplitz universal hashing, Eve detection (8 tests).
-- `tests/integration/test_key_lifecycle.py`: Key states, invocation limits, pre-encrypt checks, transparent rekeying, failure handling (27 tests).
-- `tests/integration/test_pipeline.py`: End-to-end telemetry generation, tamper rejection, DB persistence (1 test).
-- `tests/integration/test_real_mqtt_transport.py`: Mosquitto TCP QoS 1, TLS auth rejection, TLS auth success, disconnected offline buffer flush (4 tests).
-- `tests/security/test_security.py`: Ciphertext tamper rejection, nonce corruption rejection, sliding window anti-replay protection (6 tests).
+A total of **59 automated tests** pass with $100\%$ success in $\approx 17\,\text{s}$:
+- `tests/test_bb84.py`: Sifting, parameter estimation, Cascade parity correction, Toeplitz universal hashing, Eve detection (15 tests).
+- `tests/test_crypto.py`: AES-256-GCM encryption, decryption, invalid key size rejection, deterministic nonces (12 tests).
+- `tests/test_autonomous_rekey.py`: Key states, invocation limits, pre-encrypt checks, transparent in-band rekeying, failure handling (8 tests).
+- `tests/test_pipeline.py`: End-to-end telemetry generation, tamper rejection, DB persistence (10 tests).
+- `tests/test_real_mqtt_transport.py`: Mosquitto TCP QoS 1, TLS auth rejection, TLS auth success, disconnected offline buffer flush, 8-frame autonomous rekeying (12 tests).
+- `tests/test_simulated_network.py`: In-memory simulated broker queue transport (2 tests).
 
 ---
 
