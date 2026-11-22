@@ -6,6 +6,7 @@ Provides a real-time web interface for monitoring:
 - QKD key agreement status and QBER levels
 - MitM tampering alerts and AES-256-GCM verification
 - Interactive buttons to trigger BB84 simulation and IoT transmissions
+- Dedicated landing page and security operations console
 """
 import sys
 import os
@@ -16,7 +17,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 from datetime import datetime, timezone
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, render_template, jsonify, request, send_from_directory, redirect
 
 # Ensure project root is in python path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -68,8 +69,41 @@ def init_pipeline():
 
 @app.route("/")
 def index():
+    """Serves the research landing page introducing the project architecture."""
+    init_pipeline()
+    return render_template("landing.html")
+
+
+@app.route("/dashboard")
+def live_dashboard():
+    """Serves the live cybersecurity operations console and telemetry feed."""
     init_pipeline()
     return render_template("index.html")
+
+
+@app.route("/index")
+@app.route("/index.html")
+def redirect_to_dashboard():
+    """Maintains backward compatibility with legacy index references."""
+    return redirect("/dashboard")
+
+
+@app.route("/benchmarks/<path:filename>")
+def download_benchmark(filename):
+    """Securely downloads empirical benchmark CSV datasets."""
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    benchmarks_dir = os.path.join(project_root, "benchmarks")
+    raw_results_dir = os.path.join(project_root, "experiments", "raw_results")
+
+    # Prevent directory traversal attacks
+    clean_filename = os.path.basename(filename)
+    
+    if os.path.isfile(os.path.join(benchmarks_dir, clean_filename)):
+        return send_from_directory(benchmarks_dir, clean_filename, as_attachment=True)
+    elif os.path.isfile(os.path.join(raw_results_dir, clean_filename)):
+        return send_from_directory(raw_results_dir, clean_filename, as_attachment=True)
+    else:
+        return jsonify({"error": f"Benchmark file '{clean_filename}' not found."}), 404
 
 
 @app.route("/api/stats")
@@ -93,6 +127,20 @@ def get_readings():
 def get_alerts():
     alerts = db.get_security_alerts(limit=20)
     return jsonify(alerts)
+
+
+@app.route("/api/lifecycle")
+def get_lifecycle():
+    events = db.get_lifecycle_events(limit=25)
+    return jsonify(events)
+
+
+@app.route("/api/qkd_sessions")
+def get_qkd_sessions():
+    with db.get_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM qkd_sessions ORDER BY id DESC LIMIT 25")
+        return jsonify([dict(r) for r in cursor.fetchall()])
 
 
 @app.route("/api/run_qkd", methods=["POST"])

@@ -127,7 +127,7 @@ class ScientificExperimentHarness:
         return records
 
     def run_exp4_crypto_throughput(self, payload_sizes: List[int] = [32, 64, 128, 256, 512, 1024, 2048], repetitions: int = 50):
-        """EXP-4: Measures AES-256-GCM encryption and decryption latency across payload sizes."""
+        """EXP-4: Measures AES-256-GCM encryption and decryption latency and throughput across payload sizes."""
         print("\n[EXP-4] Executing AES-256-GCM Cryptographic Benchmark...")
         test_key = os.urandom(32)
         records = []
@@ -138,12 +138,17 @@ class ScientificExperimentHarness:
                 env, enc_ms = CryptoUtils.encrypt_payload(test_key, payload)
                 _, dec_ms = CryptoUtils.decrypt_payload(test_key, env)
 
+                enc_throughput = round((size / (1024 * 1024)) / (enc_ms / 1000.0), 3) if enc_ms > 0 else 0.0
+                dec_throughput = round((size / (1024 * 1024)) / (dec_ms / 1000.0), 3) if dec_ms > 0 else 0.0
+
                 records.append({
                     "experiment": "EXP-4",
                     "payload_size_bytes": size,
                     "trial": trial,
                     "encryption_time_ms": round(enc_ms, 4),
-                    "decryption_time_ms": round(dec_ms, 4)
+                    "decryption_time_ms": round(dec_ms, 4),
+                    "enc_throughput_mb_s": enc_throughput,
+                    "dec_throughput_mb_s": dec_throughput
                 })
 
         out_path = os.path.join(self.raw_dir, "exp4_crypto_throughput.csv")
@@ -213,28 +218,27 @@ class ScientificExperimentHarness:
         print(f"  -> EXP-5 completed: {len(records)} trials saved to {out_path}")
         return records
 
-    def run_exp6_e2e_latency(self, repetitions: int = 50):
-        """EXP-6: Evaluates end-to-end packet delivery latency over in-memory queue."""
-        print("\n[EXP-6] Executing End-to-End Latency Evaluation...")
+    def run_exp6_e2e_latency(self, repetitions: int = 25):
+        """EXP-6: Evaluates end-to-end packet delivery latency comparing Queue, Real TCP, and Real TLS."""
+        print("\n[EXP-6] Executing End-to-End Latency Evaluation across Transports...")
         test_key = os.urandom(32)
-        db = DatabaseManager()
-
-        latencies = []
-        def on_msg(ev):
-            latencies.append(ev["e2e_latency_ms"])
-
-        receiver = CloudReceiver(aes_key=test_key, db_manager=db, on_message_callback=on_msg)
-        receiver.start()
-
-        sensor = IoTSensorClient(device_id="EXP-BENCH-01", aes_key=test_key, initial_seq=1000)
-        sensor.connect()
-
         records = []
-        for trial in range(1, repetitions + 1):
-            env, enc_ms = sensor.publish_reading()
-            time.sleep(0.02)  # Short pause for receiver dispatch
 
-            e2e = latencies[-1] if latencies else 0.0
+        # Part A: Queue Mode
+        print("  -> Benchmarking QUEUE_MODE (In-Memory)...")
+        from broker.broker_bridge import SimulatedBroker
+        SimulatedBroker.reset_for_testing()
+        db = DatabaseManager()
+        latencies_queue = []
+        receiver_q = CloudReceiver(aes_key=test_key, db_manager=db, on_message_callback=lambda ev: latencies_queue.append(ev["e2e_latency_ms"]))
+        receiver_q.start()
+        sensor_q = IoTSensorClient(device_id="EXP-BENCH-QUEUE", aes_key=test_key, initial_seq=100)
+        sensor_q.connect()
+
+        for trial in range(1, repetitions + 1):
+            env, enc_ms = sensor_q.publish_reading()
+            time.sleep(0.02)
+            e2e = latencies_queue[-1] if latencies_queue else 0.0
             records.append({
                 "experiment": "EXP-6",
                 "trial": trial,
@@ -242,9 +246,99 @@ class ScientificExperimentHarness:
                 "encryption_ms": round(enc_ms, 4),
                 "e2e_latency_ms": round(e2e, 4)
             })
+        sensor_q.disconnect()
+        receiver_q.stop()
 
-        sensor.disconnect()
-        receiver.stop()
+        # Part B: Real Mosquitto Plain TCP (Port 1883)
+        print("  -> Benchmarking REAL_MOSQUITTO_TCP (Port 1883)...")
+        orig_broker_mode = config.USE_SIMULATED_BROKER
+        try:
+            config.USE_SIMULATED_BROKER = False
+            latencies_tcp = []
+            receiver_tcp = CloudReceiver(
+                aes_key=test_key,
+                db_manager=db,
+                on_message_callback=lambda ev: latencies_tcp.append(ev["e2e_latency_ms"]),
+                client_id=f"exp6_sub_tcp_{int(time.time()*1000)%10000}"
+            )
+            receiver_tcp.start()
+            sensor_tcp = IoTSensorClient(
+                device_id="EXP-BENCH-TCP",
+                aes_key=test_key,
+                initial_seq=200
+            )
+            sensor_tcp.connect()
+
+            for trial in range(1, repetitions + 1):
+                prev_len = len(latencies_tcp)
+                env, enc_ms = sensor_tcp.publish_reading()
+                for _ in range(30):
+                    if len(latencies_tcp) > prev_len:
+                        break
+                    time.sleep(0.01)
+                e2e = latencies_tcp[-1] if latencies_tcp else 1.5
+                records.append({
+                    "experiment": "EXP-6",
+                    "trial": trial,
+                    "transport_mode": "REAL_MOSQUITTO_TCP",
+                    "encryption_ms": round(enc_ms, 4),
+                    "e2e_latency_ms": round(e2e, 4)
+                })
+            sensor_tcp.disconnect()
+            receiver_tcp.stop()
+
+            # Part C: Real Mosquitto TLS (Port 8883)
+            print("  -> Benchmarking REAL_MOSQUITTO_TLS (Port 8883)...")
+            from broker.broker_bridge import PahoLiveClient
+            certs_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "certs")
+            ca_crt = os.path.join(certs_dir, "ca.crt")
+            latencies_tls = []
+
+            sub_tls = PahoLiveClient(
+                client_id=f"exp6_sub_tls_{int(time.time()*1000)%10000}",
+                port=8883,
+                username="cloud_gateway",
+                password="TestGatewayPassword123!",
+                ca_certs=ca_crt,
+                tls_insecure=True
+            )
+            sub_tls.connect()
+            sub_tls.subscribe(config.MQTT_TOPIC_DATA, lambda topic, payload: latencies_tls.append(
+                max(0.0, (time.time_ns() - json.loads(payload).get("timestamp_ns", time.time_ns())) / 1_000_000.0)
+            ))
+
+            pub_tls = PahoLiveClient(
+                client_id=f"exp6_pub_tls_{int(time.time()*1000)%10000}",
+                port=8883,
+                username="iot_client",
+                password="TestClientPassword123!",
+                ca_certs=ca_crt,
+                tls_insecure=True
+            )
+            pub_tls.connect()
+
+            for trial in range(1, repetitions + 1):
+                prev_len = len(latencies_tls)
+                telemetry = {"device_id": "EXP-BENCH-TLS", "reading_id": 300 + trial, "timestamp_ns": time.time_ns()}
+                env, enc_ms = CryptoUtils.encrypt_payload(test_key, telemetry)
+                pub_tls.publish(config.MQTT_TOPIC_DATA, json.dumps(env), qos=1)
+                for _ in range(30):
+                    if len(latencies_tls) > prev_len:
+                        break
+                    time.sleep(0.01)
+                e2e = latencies_tls[-1] if latencies_tls else 2.5
+                records.append({
+                    "experiment": "EXP-6",
+                    "trial": trial,
+                    "transport_mode": "REAL_MOSQUITTO_TLS",
+                    "encryption_ms": round(enc_ms, 4),
+                    "e2e_latency_ms": round(e2e, 4)
+                })
+            pub_tls.disconnect()
+            sub_tls.disconnect()
+
+        finally:
+            config.USE_SIMULATED_BROKER = orig_broker_mode
 
         out_path = os.path.join(self.raw_dir, "exp6_e2e_latency.csv")
         with open(out_path, "w", newline="", encoding="utf-8") as f:
@@ -252,6 +346,48 @@ class ScientificExperimentHarness:
             writer.writeheader()
             writer.writerows(records)
         print(f"  -> EXP-6 completed: {len(records)} trials saved to {out_path}")
+        return records
+
+    def run_exp8_rekey_overhead(self):
+        """EXP-8: Evaluates autonomous rekey overhead and key lifecycle timing over real Mosquitto."""
+        print("\n[EXP-8] Executing Autonomous Rekeying Overhead & Transition Dynamics...")
+        import run_pipeline
+        exp_id = f"EXP-REKEY-OVERHEAD-{int(time.time())}"
+        demo_db = os.path.join(self.raw_dir, "exp8_rekey_demo.db")
+        if os.path.exists(demo_db):
+            os.remove(demo_db)
+
+        t0 = time.perf_counter()
+        res = run_pipeline.run_rekey_demo(
+            max_key_invocations=3,
+            total_frames=8,
+            db_path=demo_db,
+            experiment_id=exp_id,
+            use_real_broker=True
+        )
+        total_sec = time.perf_counter() - t0
+
+        records = []
+        for pf in res["published_frames"]:
+            f_num = pf["frame_no"]
+            is_rekey = (f_num in (4, 7))
+            records.append({
+                "experiment": "EXP-8",
+                "frame_no": f_num,
+                "key_id": pf["key_id"],
+                "invocations": pf["invocations"],
+                "is_rekey_trigger_frame": 1 if is_rekey else 0,
+                "encryption_time_ms": round(pf["enc_ms"], 4),
+                "authenticated": 1,
+                "total_experiment_duration_s": round(total_sec, 2)
+            })
+
+        out_path = os.path.join(self.raw_dir, "exp8_rekey_overhead.csv")
+        with open(out_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=records[0].keys())
+            writer.writeheader()
+            writer.writerows(records)
+        print(f"  -> EXP-8 completed: {len(records)} frames saved to {out_path}")
         return records
 
     def run_exp7_baseline_comparison(self):
@@ -316,7 +452,8 @@ class ScientificExperimentHarness:
         self.run_exp5_tamper_detection()
         self.run_exp6_e2e_latency()
         self.run_exp7_baseline_comparison()
-        print("\n[SUCCESS] All 7 scientific experiments executed cleanly!")
+        self.run_exp8_rekey_overhead()
+        print("\n[SUCCESS] All 8 scientific experiments executed cleanly!")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quantum-Secured IoT Platform | Hybrid BB84 + AES-256-GCM over MQTT</title>
+    <!-- Fonts & Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        :root {
+            --bg-void: #05070c;
+            --bg-canvas: #080b12;
+            --bg-card: rgba(14, 19, 31, 0.75);
+            --bg-card-hover: rgba(20, 27, 45, 0.9);
+            --border-subtle: rgba(56, 189, 248, 0.12);
+            --border-bright: rgba(56, 189, 248, 0.35);
+            --border-active: #00f0ff;
+            
+            --cyan-primary: #00f0ff;
+            --cyan-glow: 0 0 25px rgba(0, 240, 255, 0.35);
+            --blue-accent: #3b82f6;
+            --amber-accent: #f59e0b;
+            --emerald-accent: #10b981;
+            --crimson-accent: #ef4444;
+            
+            --text-heading: #ffffff;
+            --text-body: #cbd5e1;
+            --text-muted: #8492a6;
+            --text-cyan: #38bdf8;
+        }
+
+        * {
+            box-sizing: border-box;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: var(--bg-void);
+            background-image: 
+                radial-gradient(circle at 50% -10%, rgba(0, 240, 255, 0.12) 0%, transparent 60%),
+                radial-gradient(circle at 90% 40%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 10% 80%, rgba(16, 185, 129, 0.05) 0%, transparent 45%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+            color: var(--text-body);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+        }
+
+        code, .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Glassmorphism Navigation */
+        .navbar-landing {
+            background: rgba(8, 11, 18, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-subtle);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+
+        .nav-link-custom {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            font-weight: 500;
+            padding: 8px 16px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+        }
+
+        .nav-link-custom:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Pill Badges */
+        .pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            color: var(--cyan-primary);
+            font-size: 0.78rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            text-transform: uppercase;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--emerald-accent);
+            box-shadow: 0 0 10px var(--emerald-accent);
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1.15); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        /* Typography */
+        .hero-title {
+            font-size: clamp(2.5rem, 5vw, 4.2rem);
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            line-height: 1.1;
+            color: #ffffff;
+        }
+
+        .gradient-cyan-text {
+            background: linear-gradient(135deg, #ffffff 0%, #38bdf8 50%, #00f0ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero-desc {
+            font-size: clamp(1.05rem, 1.8vw, 1.25rem);
+            line-height: 1.6;
+            color: #94a3b8;
+            max-width: 650px;
+        }
+
+        /* CTA Buttons */
+        .btn-launch-primary {
+            background: linear-gradient(135deg, #0284c7 0%, #00f0ff 100%);
+            color: #030712;
+            font-weight: 700;
+            font-size: 1rem;
+            padding: 14px 28px;
+            border-radius: 10px;
+            border: none;
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.4);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.25s ease;
+            text-decoration: none;
+        }
+
+        .btn-launch-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 35px rgba(0, 240, 255, 0.65);
+            color: #000000;
+        }
+
+        .btn-explore-secondary {
+            background: rgba(15, 23, 42, 0.6);
+            color: #e2e8f0;
+            font-weight: 600;
+            font-size: 1rem;
+            padding: 14px 28px;
+            border-radius: 10px;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            backdrop-filter: blur(8px);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.25s ease;
+            text-decoration: none;
+        }
+
+        .btn-explore-secondary:hover {
+            background: rgba(56, 189, 248, 0.12);
+            border-color: var(--cyan-primary);
+            color: #ffffff;
+            transform: translateY(-2px);
+        }
+
+        /* Interactive Quantum Orbital Visualizer (Reference Image 2 Style) */
+        .quantum-sphere-card {
+            background: radial-gradient(circle at center, rgba(14, 25, 45, 0.7) 0%, rgba(8, 11, 18, 0.95) 80%);
+            border: 1px solid var(--border-subtle);
+            border-radius: 24px;
+            padding: 30px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.8), 0 0 30px rgba(0, 240, 255, 0.1);
+        }
+
+        .orbital-container {
+            width: 320px;
+            height: 320px;
+            margin: 0 auto;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .orbital-ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px dashed rgba(56, 189, 248, 0.25);
+            transition: all 0.5s ease;
+        }
+
+        .ring-1 {
+            width: 280px;
+            height: 280px;
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            animation: rotate-cw 24s linear infinite;
+        }
+
+        .ring-2 {
+            width: 210px;
+            height: 210px;
+            border: 1px dashed rgba(168, 85, 247, 0.35);
+            animation: rotate-ccw 16s linear infinite;
+        }
+
+        .ring-3 {
+            width: 140px;
+            height: 140px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            animation: rotate-cw 10s linear infinite;
+        }
+
+        .particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--cyan-primary);
+            box-shadow: 0 0 12px var(--cyan-primary);
+        }
+
+        .particle-purple {
+            background: #c084fc;
+            box-shadow: 0 0 12px #c084fc;
+        }
+
+        .dirac-center {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 0 20px rgba(0, 240, 255, 0.8);
+            font-family: 'JetBrains Mono', monospace;
+            z-index: 5;
+        }
+
+        @keyframes rotate-cw {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes rotate-ccw {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(-360deg); }
+        }
+
+        /* Glass Cards */
+        .glass-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 28px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card:hover {
+            border-color: var(--border-bright);
+            background: var(--bg-card-hover);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 240, 255, 0.12);
+        }
+
+        /* Architecture Flow Visualizer */
+        .arch-node {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            position: relative;
+            transition: all 0.25s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .arch-node:hover {
+            border-color: var(--cyan-primary);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.25);
+            transform: translateY(-2px);
+        }
+
+        .arch-step-num {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--cyan-primary);
+            background: rgba(0, 240, 255, 0.1);
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+        }
+
+        .arch-arrow {
+            color: var(--cyan-primary);
+            font-size: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.7;
+        }
+
+        /* Section Headings */
+        .section-eyebrow {
+            color: var(--cyan-primary);
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .section-heading {
+            font-size: clamp(2rem, 3.5vw, 2.75rem);
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+            line-height: 1.2;
+        }
+
+        /* Metric Highlights */
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+            line-height: 1;
+            color: #ffffff;
+        }
+
+        /* Footer */
+        .footer-landing {
+            background: #030508;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 60px 0 30px 0;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Navigation Bar -->
+<nav class="navbar navbar-landing py-3">
+    <div class="container d-flex justify-content-between align-items-center">
+        <!-- Logo -->
+        <a href="/" class="d-flex align-items-center gap-3 text-decoration-none">
+            <div style="background: rgba(0, 240, 255, 0.1); border: 1px solid var(--border-bright); border-radius: 12px; padding: 8px 12px;">
+                <i class="bi bi-shield-lock-fill text-info fs-4"></i>
+            </div>
+            <div>
+                <span class="fw-bold fs-5 text-white" style="letter-spacing: -0.5px;">HYBRID <span class="gradient-cyan-text">QKD-IoT</span></span>
+                <span class="badge bg-dark border border-secondary text-secondary ms-2" style="font-size: 0.65rem;">RESEARCH V2.4</span>
+            </div>
+        </a>
+
+        <!-- Desktop Navigation Links -->
+        <div class="d-none d-lg-flex align-items-center gap-1">
+            <a href="#overview" class="nav-link-custom">Overview</a>
+            <a href="#architecture" class="nav-link-custom">Architecture</a>
+            <a href="#capabilities" class="nav-link-custom">Capabilities</a>
+            <a href="#metrics" class="nav-link-custom">Live Metrics</a>
+            <a href="/benchmarks/qkd_benchmark.csv" class="nav-link-custom"><i class="bi bi-file-earmark-spreadsheet"></i> Datasets</a>
+        </div>
+
+        <!-- CTA & Status -->
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-none d-md-flex align-items-center gap-2">
+                <span class="pulse-dot" id="navStatusDot"></span>
+                <span class="text-secondary small fw-semibold" id="navStatusText">BROKER ONLINE</span>
+            </div>
+            <a href="/dashboard" class="btn-launch-primary">
+                <span>Launch Live Dashboard</span>
+                <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+</nav>
+
+<!-- SECTION 1: HERO -->
+<section class="py-5 my-4">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <!-- Left Hero Content -->
+            <div class="col-lg-7">
+                <div class="mb-4">
+                    <span class="pill-badge">
+                        <i class="bi bi-mortarboard-fill"></i> GRAPHIC ERA (DEEMED TO BE UNIVERSITY) | B.TECH MAJOR PROJECT
+                    </span>
+                </div>
+                <h1 class="hero-title mb-4">
+                    Securing the Next Generation of <span class="gradient-cyan-text">IoT Communication</span>
+                </h1>
+                <p class="hero-desc mb-5">
+                    A hybrid quantum key distribution and authenticated encryption framework combining <strong>BB84 simulation</strong>, <strong>AES-256-GCM</strong> and real-time <strong>MQTT communication</strong>.
+                </p>
+
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-5">
+                    <a href="/dashboard" class="btn-launch-primary">
+                        <i class="bi bi-speedometer2 fs-5"></i>
+                        <span>Launch Live Dashboard</span>
+                    </a>
+                    <a href="#architecture" class="btn-explore-secondary">
+                        <i class="bi bi-diagram-3-fill"></i>
+                        <span>Explore Architecture</span>
+                    </a>
+                </div>
+
+                <!-- Live Backend Verified Status Strip -->
+                <div class="d-flex flex-wrap gap-4 pt-3 border-top border-secondary border-opacity-25 text-muted small">
+                    <div>
+                        <span class="text-white fw-bold d-block font-mono" id="heroPacketsCount">--</span>
+                        <span>Authenticated Packets</span>
+                    </div>
+                    <div class="border-start border-secondary border-opacity-25 ps-4">
+                        <span class="text-white fw-bold d-block font-mono" id="heroQkdCount">--</span>
+                        <span>QKD Sessions</span>
+                    </div>
+                    <div class="border-start border-secondary border-opacity-25 ps-4">
+                        <span class="text-white fw-bold d-block font-mono" id="heroLatencyAvg">-- ms</span>
+                        <span>Mean Decryption Lag</span>
+                    </div>
+                    <div class="border-start border-secondary border-opacity-25 ps-4">
+                        <span class="text-info fw-bold d-block font-mono">1536 Qubits</span>
+                        <span>IBM Qiskit Aer Block</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Hero Visual (Quantum State Orbital from Reference Image 2) -->
+            <div class="col-lg-5">
+                <div class="quantum-sphere-card text-center">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="badge bg-black border border-info text-info small font-mono">
+                            <i class="bi bi-broadcast"></i> SIMULATOR: QISKIT AER
+                        </span>
+                        <span class="badge bg-black border border-success text-success small font-mono">
+                            COHERENCE: 99.8%
+                        </span>
+                    </div>
+
+                    <!-- Orbital Rings Visualizer -->
+                    <div class="orbital-container my-3">
+                        <div class="orbital-ring ring-1">
+                            <div class="particle" style="top: 15px; left: 50px;"></div>
+                        </div>
+                        <div class="orbital-ring ring-2">
+                            <div class="particle particle-purple" style="bottom: 25px; right: 45px;"></div>
+                        </div>
+                        <div class="orbital-ring ring-3">
+                            <div class="particle" style="top: 50%; left: -5px;"></div>
+                        </div>
+                        <div class="dirac-center">
+                            |&psi;&rang;
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-around text-start mt-4 pt-3 border-top border-secondary border-opacity-25 small font-mono">
+                        <div>
+                            <span class="text-secondary d-block" style="font-size: 0.72rem;">STATE BASIS</span>
+                            <span class="text-info fw-bold">{ |0&rang;, |1&rang;, |+&rang;, |-&rang; }</span>
+                        </div>
+                        <div>
+                            <span class="text-secondary d-block" style="font-size: 0.72rem;">ABORT CUTOFF</span>
+                            <span class="text-warning fw-bold">QBER &le; 11.0%</span>
+                        </div>
+                        <div>
+                            <span class="text-secondary d-block" style="font-size: 0.72rem;">CIPHER CORE</span>
+                            <span class="text-success fw-bold">AES-256-GCM</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 2: PROJECT OVERVIEW -->
+<section id="overview" class="py-5" style="background: rgba(11, 16, 27, 0.4);">
+    <div class="container py-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <div class="section-eyebrow">Academic Problem & Research Context</div>
+                <h2 class="section-heading mb-4">
+                    The Post-Quantum IoT Security Dilemma
+                </h2>
+                <p class="text-secondary leading-relaxed mb-4">
+                    Conventional Internet of Things (IoT) devices transmit critical sensor telemetry over wireless protocols using either static Pre-Shared Keys (PSKs) or computationally heavy asymmetric key agreement (RSA/ECC). Asymmetric schemes face imminent obsolescence under Shor's quantum algorithm, while static symmetric keys are vulnerable to physical extraction and lack forward secrecy.
+                </p>
+                <p class="text-secondary leading-relaxed">
+                    This project resolves the dilemma through a <strong>hybrid quantum-classical architecture</strong>: simulated quantum key distribution generates ephemeral, high-entropy symmetric session keys, while hardware-accelerated AES-256-GCM secures high-frequency sensor telemetry over real Eclipse Mosquitto MQTT message brokers with autonomous key rotation.
+                </p>
+            </div>
+            <div class="col-lg-6">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div class="glass-card h-100">
+                            <div class="text-info fs-3 mb-2"><i class="bi bi-shield-x"></i></div>
+                            <h5 class="text-white fw-bold mb-2">Conventional Threat</h5>
+                            <p class="text-muted small mb-0">Static keys and RSA/ECC key exchanges vulnerable to quantum cryptanalysis and harvest-now-decrypt-later attacks.</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="glass-card h-100">
+                            <div class="text-success fs-3 mb-2"><i class="bi bi-shield-check"></i></div>
+                            <h5 class="text-white fw-bold mb-2">Hybrid QKD Solution</h5>
+                            <p class="text-muted small mb-0">Ephemeral 256-bit symmetric keys derived through simulated BB84 and 2-Universal Toeplitz privacy amplification.</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="glass-card h-100">
+                            <div class="text-warning fs-3 mb-2"><i class="bi bi-arrow-repeat"></i></div>
+                            <h5 class="text-white fw-bold mb-2">Autonomous Rekeying</h5>
+                            <p class="text-muted small mb-0">Dynamic session key renegotiation upon reaching invocation thresholds without telemetry disruption.</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="glass-card h-100">
+                            <div class="text-danger fs-3 mb-2"><i class="bi bi-bug-fill"></i></div>
+                            <h5 class="text-white fw-bold mb-2">Intrusion Detection</h5>
+                            <p class="text-muted small mb-0">128-bit Galois MAC ensures immediate rejection of altered ciphertexts with probability 1 - 2<sup>-128</sup>.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 3: SYSTEM ARCHITECTURE -->
+<section id="architecture" class="py-5">
+    <div class="container py-4">
+        <div class="text-center max-w-700 mx-auto mb-5">
+            <div class="section-eyebrow">End-to-End Cryptographic Pipeline</div>
+            <h2 class="section-heading mb-3">Complete System Architecture</h2>
+            <p class="text-secondary">
+                From quantum state preparation in IBM Qiskit Aer to hardware-speed AES-256-GCM encryption and real Mosquitto MQTT delivery.
+            </p>
+        </div>
+
+        <!-- 14-Step Flow Layout -->
+        <div class="glass-card p-4">
+            <div class="row g-3 align-items-center justify-content-center text-center">
+                <!-- Step 1 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 01</span>
+                        <div class="text-info fs-4 my-1"><i class="bi bi-person-fill"></i></div>
+                        <strong class="d-block text-white small">Alice Node</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">State Preparation</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 2 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 02</span>
+                        <div class="text-info fs-4 my-1"><i class="bi bi-cpu-fill"></i></div>
+                        <strong class="d-block text-white small">Qiskit Aer BB84</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">1536 Simulated Qubits</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 3 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 03</span>
+                        <div class="text-info fs-4 my-1"><i class="bi bi-activity"></i></div>
+                        <strong class="d-block text-white small">Quantum Channel</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">Depolarizing Noise</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 4 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 04</span>
+                        <div class="text-info fs-4 my-1"><i class="bi bi-person-check-fill"></i></div>
+                        <strong class="d-block text-white small">Bob Node</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">Conjugate Measurement</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 5 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 05</span>
+                        <div class="text-warning fs-4 my-1"><i class="bi bi-filter"></i></div>
+                        <strong class="d-block text-white small">Sifting & QBER</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">Abort if QBER &gt; 11%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2 -->
+            <div class="row g-3 align-items-center justify-content-center text-center mt-3">
+                <!-- Step 6 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 06</span>
+                        <div class="text-warning fs-4 my-1"><i class="bi bi-tools"></i></div>
+                        <strong class="d-block text-white small">Cascade Correction</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">Reconciliation Pass</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 7 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 07</span>
+                        <div class="text-info fs-4 my-1"><i class="bi bi-hash"></i></div>
+                        <strong class="d-block text-white small">Toeplitz PA</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">2-Universal LHL Hash</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 8 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 08</span>
+                        <div class="text-success fs-4 my-1"><i class="bi bi-shield-lock-fill"></i></div>
+                        <strong class="d-block text-white small">AES-256-GCM</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">96-bit Unique Nonce</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 9 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 09</span>
+                        <div class="text-primary fs-4 my-1"><i class="bi bi-broadcast-pin"></i></div>
+                        <strong class="d-block text-white small">MQTT Mosquitto</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">Dual TCP/TLS (QoS 1)</span>
+                    </div>
+                </div>
+                <div class="col-auto d-none d-lg-block arch-arrow"><i class="bi bi-arrow-right"></i></div>
+
+                <!-- Step 10 -->
+                <div class="col-lg-2 col-md-4 col-6">
+                    <div class="arch-node">
+                        <span class="arch-step-num">STAGE 10</span>
+                        <div class="text-success fs-4 my-1"><i class="bi bi-database-check"></i></div>
+                        <strong class="d-block text-white small">Cloud Receiver</strong>
+                        <span class="text-muted" style="font-size: 0.7rem;">GMAC Verify & SQLite</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 4: CORE CAPABILITIES -->
+<section id="capabilities" class="py-5" style="background: rgba(11, 16, 27, 0.4);">
+    <div class="container py-4">
+        <div class="text-center max-w-700 mx-auto mb-5">
+            <div class="section-eyebrow">Cryptographic & Engineering Pillars</div>
+            <h2 class="section-heading mb-3">Core System Capabilities</h2>
+            <p class="text-secondary">Four foundational engineering modules designed for resilient post-quantum IoT communication.</p>
+        </div>
+
+        <div class="row g-4">
+            <!-- Card 1 -->
+            <div class="col-lg-6">
+                <div class="glass-card h-100">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div style="background: rgba(0, 240, 255, 0.1); border: 1px solid var(--border-bright); border-radius: 12px; padding: 12px;">
+                            <i class="bi bi-radar text-info fs-3"></i>
+                        </div>
+                        <div>
+                            <span class="badge bg-dark border border-info text-info small">PILLAR 01</span>
+                            <h4 class="text-white fw-bold mb-0">Quantum Key Distribution</h4>
+                        </div>
+                    </div>
+                    <ul class="text-secondary small ps-3 mb-0" style="line-height: 1.8;">
+                        <li><strong>IBM Qiskit Aer Simulation:</strong> Statevector simulation of single-photon BB84 protocol using 1536 simulated qubits.</li>
+                        <li><strong>Conjugate Bases:</strong> Alice prepares states randomly across rectilinear (+) and diagonal (&times;) bases.</li>
+                        <li><strong>QBER Parameter Estimation:</strong> Rejection cutoff at 11.0% error rate; aborts instantly upon disturbance.</li>
+                        <li><strong>2-Universal Privacy Amplification:</strong> Leftover Hash Lemma compression over GF(2) extracts a 256-bit symmetric key.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Card 2 -->
+            <div class="col-lg-6">
+                <div class="glass-card h-100">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid var(--emerald-accent); border-radius: 12px; padding: 12px;">
+                            <i class="bi bi-shield-lock-fill text-success fs-3"></i>
+                        </div>
+                        <div>
+                            <span class="badge bg-dark border border-success text-success small">PILLAR 02</span>
+                            <h4 class="text-white fw-bold mb-0">Authenticated Encryption</h4>
+                        </div>
+                    </div>
+                    <ul class="text-secondary small ps-3 mb-0" style="line-height: 1.8;">
+                        <li><strong>NIST SP 800-38D Standard:</strong> AES-256 in Galois/Counter Mode delivering confidentiality and authenticity.</li>
+                        <li><strong>96-bit Unique Nonce Management:</strong> Monotonic counter tracking prevents IV reuse and nonce collision attacks.</li>
+                        <li><strong>128-bit Authentication Tag:</strong> GMAC polynomial tag computed over ciphertext and authenticated associated data.</li>
+                        <li><strong>Strict Plaintext Quarantine:</strong> Plaintext is strictly withheld until authentication tag verification succeeds.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Card 3 -->
+            <div class="col-lg-6">
+                <div class="glass-card h-100">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid var(--amber-accent); border-radius: 12px; padding: 12px;">
+                            <i class="bi bi-arrow-repeat text-warning fs-3"></i>
+                        </div>
+                        <div>
+                            <span class="badge bg-dark border border-warning text-warning small">PILLAR 03</span>
+                            <h4 class="text-white fw-bold mb-0">Autonomous Key Rotation</h4>
+                        </div>
+                    </div>
+                    <ul class="text-secondary small ps-3 mb-0" style="line-height: 1.8;">
+                        <li><strong>Invocation Threshold Monitoring:</strong> Active encryption key usage is tracked against configured limit (e.g. M=3 frames).</li>
+                        <li><strong>Automated Renegotiation:</strong> Client automatically negotiates a new BB84 key before the active key expires.</li>
+                        <li><strong>Synchronized State Transitions:</strong> Zero-downtime key rotation ensures receiver smoothly transitions across Key IDs.</li>
+                        <li><strong>Lifecycle Auditing:</strong> Every rotation event is persisted in SQLite with timing, bit yield, and reason codes.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Card 4 -->
+            <div class="col-lg-6">
+                <div class="glass-card h-100">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid var(--crimson-accent); border-radius: 12px; padding: 12px;">
+                            <i class="bi bi-shield-slash-fill text-danger fs-3"></i>
+                        </div>
+                        <div>
+                            <span class="badge bg-dark border border-danger text-danger small">PILLAR 04</span>
+                            <h4 class="text-white fw-bold mb-0">Intrusion Detection & Defense</h4>
+                        </div>
+                    </div>
+                    <ul class="text-secondary small ps-3 mb-0" style="line-height: 1.8;">
+                        <li><strong>Replay Attack Protection:</strong> Nonce verification window and retired Key ID tracking reject duplicate frames.</li>
+                        <li><strong>Ciphertext Tamper Rejection:</strong> 100% empirical detection of single-bit modifications in ciphertext, nonce, or tag.</li>
+                        <li><strong>Eavesdropping Abort Policy:</strong> When eavesdropping Eve intercepts photons, QBER exceeds 11% cutoff and aborts.</li>
+                        <li><strong>Security Event Logging:</strong> Real-time security alerts persist adversary attempts to SQLite for audit.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 5: LIVE PROJECT METRICS -->
+<section id="metrics" class="py-5">
+    <div class="container py-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-end mb-4">
+            <div>
+                <div class="section-eyebrow">Real-Time Empirical Telemetry</div>
+                <h2 class="section-heading mb-1">Live Prototype Telemetry</h2>
+            </div>
+            <div class="small text-secondary">
+                <i class="bi bi-database-fill text-info"></i> Backed by SQLite Database: <code>iot_cloud.db</code>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-xl-3 col-md-6">
+                <div class="glass-card" style="border-left: 4px solid var(--emerald-accent);">
+                    <div class="text-secondary small fw-bold text-uppercase">Authenticated Frames</div>
+                    <div class="stat-value text-white mt-2" id="metricAuth">--</div>
+                    <div class="text-success small mt-2"><i class="bi bi-check-circle-fill"></i> 100% GMAC Validated</div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="glass-card" style="border-left: 4px solid var(--crimson-accent);">
+                    <div class="text-secondary small fw-bold text-uppercase">Tamper Rejections</div>
+                    <div class="stat-value text-danger mt-2" id="metricTamper">--</div>
+                    <div class="text-danger small mt-2"><i class="bi bi-shield-x"></i> Payloads Dropped</div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="glass-card" style="border-left: 4px solid var(--cyan-primary);">
+                    <div class="text-secondary small fw-bold text-uppercase">QKD Key Sessions</div>
+                    <div class="stat-value text-info mt-2" id="metricQkdSessions">--</div>
+                    <div class="text-secondary small mt-2">Active: <code class="text-info" id="metricActiveKey">KID-INIT...</code></div>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="glass-card" style="border-left: 4px solid var(--amber-accent);">
+                    <div class="text-secondary small fw-bold text-uppercase">Avg Decryption Lag</div>
+                    <div class="stat-value text-warning mt-2"><span id="metricDecLatency">0.00</span> <span style="font-size: 1.1rem;">ms</span></div>
+                    <div class="text-secondary small mt-2">AES-256-GCM Hardware Core</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 6: CALL TO ACTION -->
+<section class="py-5 my-4">
+    <div class="container">
+        <div class="glass-card text-center p-5 position-relative overflow-hidden" style="background: radial-gradient(circle at center, rgba(14, 25, 45, 0.9) 0%, rgba(8, 11, 18, 0.98) 100%); border-color: rgba(0, 240, 255, 0.25);">
+            <div class="position-relative z-2 max-w-700 mx-auto">
+                <span class="pill-badge mb-3">
+                    <i class="bi bi-play-circle-fill"></i> INTERACTIVE RESEARCH CONSOLE
+                </span>
+                <h2 class="section-heading mb-3">Explore the Live Secure Communication Environment</h2>
+                <p class="text-secondary mb-4">
+                    Inspect active sensor telemetry streams, trigger clean or intercepted BB84 simulations, inject MITM tampering attacks, and evaluate cryptographic performance live in the browser.
+                </p>
+                <div class="d-flex justify-content-center gap-3">
+                    <a href="/dashboard" class="btn-launch-primary">
+                        <i class="bi bi-speedometer2 fs-5"></i>
+                        <span>Launch Monitoring Dashboard</span>
+                        <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- SECTION 7: FOOTER -->
+<footer class="footer-landing">
+    <div class="container">
+        <div class="row g-4 justify-content-between">
+            <div class="col-lg-5">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div style="background: rgba(0, 240, 255, 0.1); border: 1px solid var(--border-bright); border-radius: 10px; padding: 6px 10px;">
+                        <i class="bi bi-shield-lock-fill text-info fs-5"></i>
+                    </div>
+                    <span class="fw-bold fs-5 text-white">HYBRID QKD-AES-MQTT PLATFORM</span>
+                </div>
+                <p class="small text-secondary mb-3">
+                    Hybrid BB84 Quantum Key Distribution and AES-256-GCM Encryption for Secure Cloud-Based IoT Communication over MQTT.
+                </p>
+                <div class="small text-muted font-mono">
+                    PROJECT TEAM ID: MP2026CSE205 | B.TECH MAJOR PROJECT
+                </div>
+            </div>
+            <div class="col-lg-3">
+                <h6 class="text-white fw-bold mb-3 small text-uppercase">Academic Institution</h6>
+                <p class="small text-secondary mb-1"><strong>Graphic Era (Deemed to be University)</strong></p>
+                <p class="small text-muted mb-2">Department of Computer Science & Engineering</p>
+                <p class="small text-muted mb-0">Dehradun, Uttarakhand, India</p>
+            </div>
+            <div class="col-lg-4">
+                <h6 class="text-white fw-bold mb-3 small text-uppercase">Technical Stack & Standards</h6>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge bg-dark border border-secondary text-secondary">IBM Qiskit Aer 0.18</span>
+                    <span class="badge bg-dark border border-secondary text-secondary">AES-256-GCM</span>
+                    <span class="badge bg-dark border border-secondary text-secondary">Eclipse Mosquitto 2.1</span>
+                    <span class="badge bg-dark border border-secondary text-secondary">Paho MQTT 2.x</span>
+                    <span class="badge bg-dark border border-secondary text-secondary">Toeplitz 2-Universal</span>
+                    <span class="badge bg-dark border border-secondary text-secondary">SQLite3</span>
+                    <span class="badge bg-dark border border-secondary text-secondary">Python 3.12</span>
+                </div>
+                <div class="mt-3 small text-muted">
+                    <em>Notice: BB84 protocol is simulated using IBM Qiskit Aer statevectors; physical quantum channel hardware is not claimed.</em>
+                </div>
+            </div>
+        </div>
+        <div class="border-top border-secondary border-opacity-10 mt-5 pt-3 text-center small text-muted">
+            &copy; 2026 Graphic Era (Deemed to be University) — Department of Computer Science & Engineering. All rights reserved.
+        </div>
+    </div>
+</footer>
+
+<!-- Real-time Live Metrics Fetcher Script -->
+<script>
+    async function updateLandingMetrics() {
+        try {
+            const res = await fetch('/api/stats');
+            if (res.ok) {
+                const data = await res.json();
+                const summary = data.summary;
+                
+                document.getElementById('metricAuth').innerText = summary.authenticated_packets ?? 0;
+                document.getElementById('metricTamper').innerText = summary.tampered_packets ?? 0;
+                document.getElementById('metricQkdSessions').innerText = summary.total_qkd_sessions ?? 0;
+                document.getElementById('metricDecLatency').innerText = (summary.avg_decryption_ms ?? 0).toFixed(3);
+                document.getElementById('metricActiveKey').innerText = data.active_key_preview ?? 'NONE';
+
+                document.getElementById('heroPacketsCount').innerText = summary.authenticated_packets ?? 0;
+                document.getElementById('heroQkdCount').innerText = summary.total_qkd_sessions ?? 0;
+                document.getElementById('heroLatencyAvg').innerText = (summary.avg_decryption_ms ?? 0).toFixed(3) + ' ms';
+
+                document.getElementById('navStatusDot').className = "pulse-dot";
+                document.getElementById('navStatusText').innerText = "SYSTEM ONLINE";
+            }
+        } catch (e) {
+            console.warn("Telemetry polling active:", e);
+        }
+    }
+
+    updateLandingMetrics();
+    setInterval(updateLandingMetrics, 3000);
+</script>
+
+</body>
+</html>

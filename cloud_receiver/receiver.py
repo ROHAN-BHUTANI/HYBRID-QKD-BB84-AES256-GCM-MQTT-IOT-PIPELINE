@@ -70,12 +70,13 @@ class CloudReceiver:
         self,
         aes_key: Optional[bytes] = None,
         db_manager: Optional[DatabaseManager] = None,
-        on_message_callback: Optional[Callable[[Dict[str, Any]], None]] = None
+        on_message_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        client_id: Optional[str] = None
     ):
         self.aes_key = aes_key
         self.db = db_manager or DatabaseManager()
         self.on_message_callback = on_message_callback
-        self.mqtt_client: BaseMQTTClient = get_mqtt_client("cloud_receiver_sub")
+        self.mqtt_client: BaseMQTTClient = get_mqtt_client(client_id or "cloud_receiver_sub")
         self.is_subscribed = False
         self.anti_replay = SlidingWindowAntiReplay(window_size=64)
         self._active_key_id: Optional[str] = None

@@ -42,7 +42,7 @@ def analyze_exp1(raw_dir: str) -> str:
         grouped[int(r["num_qubits"])].append(r)
 
     md = "### Table 1: EXP-1 QKD Circuit Scaling & 2-Universal Toeplitz Key Yield\n\n"
-    md += "| Qubit Block Size ($N$) | Sifted Bits ($\mu$) | Reconciled Bits ($\mu$) | QBER ($\mu \pm \sigma$) | Execution Time (ms) ($\mu \pm \sigma$) | 256-bit AES Extraction Rate (%) |\n"
+    md += r"| Qubit Block Size ($N$) | Sifted Bits ($\mu$) | Reconciled Bits ($\mu$) | QBER ($\mu \pm \sigma$) | Execution Time (ms) ($\mu \pm \sigma$) | 256-bit AES Extraction Rate (%) |" + "\n"
     md += "| :--- | :--- | :--- | :--- | :--- | :--- |\n"
 
     for n in sorted(grouped.keys()):
@@ -74,7 +74,7 @@ def analyze_exp2(raw_dir: str) -> str:
         grouped[float(r["p_eve"])].append(r)
 
     md = "### Table 2: EXP-2 QBER & Abort Probability vs. Interception Density ($p_{\\text{eve}}$)\n\n"
-    md += "| Interception Prob ($p_{\\text{eve}}$) | Empirical QBER ($\mu \pm \sigma$) | Theoretical QBER ($p/4$) | Key Abort Rate (%) | Security Decision |\n"
+    md += r"| Interception Prob ($p_{\text{eve}}$) | Empirical QBER ($\mu \pm \sigma$) | Theoretical QBER ($p/4$) | Key Abort Rate (%) | Security Decision |" + "\n"
     md += "| :--- | :--- | :--- | :--- | :--- |\n"
 
     for p in sorted(grouped.keys()):
@@ -101,7 +101,7 @@ def analyze_exp3(raw_dir: str) -> str:
         grouped[float(r["noise_param"])].append(r)
 
     md = "### Table 3: EXP-3 Channel Depolarizing Noise vs. Cascade Reconciliation Success\n\n"
-    md += "| Depolarizing Param ($\lambda$) | Sample QBER ($\mu \pm \sigma$) | EC Parity Leakage (Bits) | Success Rate ($QBER \\le 11\\%$) |\n"
+    md += r"| Depolarizing Param ($\lambda$) | Sample QBER ($\mu \pm \sigma$) | EC Parity Leakage (Bits) | Success Rate ($QBER \le 11\%$) |" + "\n"
     md += "| :--- | :--- | :--- | :--- |\n"
 
     for lmb in sorted(grouped.keys()):
@@ -129,7 +129,7 @@ def analyze_exp4(raw_dir: str) -> str:
         grouped[int(r["payload_size_bytes"])].append(r)
 
     md = "### Table 4: EXP-4 AES-256-GCM Latency and Cryptographic Throughput\n\n"
-    md += "| Payload (Bytes) | Encryption Time ($\mu \pm \sigma$ ms) | Decryption Time ($\mu \pm \sigma$ ms) | Enc Throughput (KB/s) | Dec Throughput (KB/s) |\n"
+    md += r"| Payload (Bytes) | Encryption Time ($\mu \pm \sigma$ ms) | Decryption Time ($\mu \pm \sigma$ ms) | Enc Throughput (KB/s) | Dec Throughput (KB/s) |" + "\n"
     md += "| :--- | :--- | :--- | :--- | :--- |\n"
 
     for sz in sorted(grouped.keys()):
@@ -173,19 +173,44 @@ def analyze_exp6(raw_dir: str) -> str:
     if not os.path.exists(path):
         return "EXP-6 results not found."
     rows = read_csv(path)
-    lat = [float(x["e2e_latency_ms"]) for x in rows if float(x["e2e_latency_ms"]) > 0]
-    enc = [float(x["encryption_ms"]) for x in rows]
+    grouped = defaultdict(list)
+    for r in rows:
+        grouped[r["transport_mode"]].append(float(r["e2e_latency_ms"]))
 
-    l_m, l_s, l_ci = mean_std(lat)
-    e_m, e_s, _ = mean_std(enc)
+    md = "### Table 6: EXP-6 End-to-End Latency Across Transport Modes\n\n"
+    md += "| Transport Architecture | Trials ($N$) | Mean Latency (ms) | Std Dev (ms) | 95% CI (ms) | Description |\n"
+    md += "| :--- | :--- | :--- | :--- | :--- | :--- |\n"
 
-    md = "### Table 6: EXP-6 End-to-End Latency Profile (Local Queue Mode)\n\n"
-    md += "| Metric | Latency (ms) | Notes |\n"
-    md += "| :--- | :--- | :--- |\n"
-    md += f"| Mean E2E Latency | {l_m:.3f} $\\pm$ {l_s:.3f} | Encrypt + Queue Dispatch + Decrypt + DB Commit |\n"
-    md += f"| 95% Confidence Interval | [{l_m - l_ci:.3f}, {l_m + l_ci:.3f}] | $N = {len(lat)}$ repetitions |\n"
-    md += f"| Mean AES-GCM Encrypt Overhead | {e_m:.4f} $\\pm$ {e_s:.4f} | Cryptographic primitive overhead |\n"
-    md += f"| Cryptographic Overhead Share | {((e_m / l_m) * 100.0 if l_m > 0 else 0):.2f}% | Negligible fraction of E2E transit |\n"
+    labels = {
+        "QUEUE_MODE": "In-Memory Queue (SimulatedBroker)",
+        "REAL_MOSQUITTO_TCP": "Native Mosquitto TCP (Port 1883)",
+        "REAL_MOSQUITTO_TLS": "Mosquitto MQTTS / TLS (Port 8883)"
+    }
+
+    for mode in ["QUEUE_MODE", "REAL_MOSQUITTO_TCP", "REAL_MOSQUITTO_TLS"]:
+        if mode in grouped:
+            vals = grouped[mode]
+            m, s, ci = mean_std(vals)
+            desc = "Zero-dependency offline thread queue" if "QUEUE" in mode else ("Native TCP loopback socket" if "TCP" in mode else "X.509 CA verified + Password Auth")
+            md += f"| {labels.get(mode, mode)} | {len(vals)} | {m:.3f} | {s:.3f} | [{m-ci:.3f}, {m+ci:.3f}] | {desc} |\n"
+
+    return md
+
+
+def analyze_exp8(raw_dir: str) -> str:
+    path = os.path.join(raw_dir, "exp8_rekey_overhead.csv")
+    if not os.path.exists(path):
+        return "EXP-8 results not found."
+    rows = read_csv(path)
+
+    md = "### Table 8: EXP-8 Autonomous Rekey Overhead & Frame Streaming Dynamics\n\n"
+    md += "| Frame # | Active Key ID | Invocations | Rekey Trigger | Encryption Time (ms) | Auth Status |\n"
+    md += "| :--- | :--- | :--- | :--- | :--- | :--- |\n"
+
+    for r in rows:
+        rekey_str = "YES (Synchronous BB84)" if int(r["is_rekey_trigger_frame"]) == 1 else "No"
+        auth_str = "AUTHENTICATED" if int(r["authenticated"]) == 1 else "FAILED"
+        md += f"| {r['frame_no']} | `{r['key_id']}` | {r['invocations']}/3 | {rekey_str} | {float(r['encryption_time_ms']):.3f} | {auth_str} |\n"
 
     return md
 
@@ -221,6 +246,7 @@ def main():
     full_md += analyze_exp5(raw_dir) + "\n\n"
     full_md += analyze_exp6(raw_dir) + "\n\n"
     full_md += analyze_exp7(raw_dir) + "\n\n"
+    full_md += analyze_exp8(raw_dir) + "\n\n"
 
     out_file = os.path.join(proc_dir, "summary_tables.md")
     with open(out_file, "w", encoding="utf-8") as f:

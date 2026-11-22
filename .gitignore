@@ -25,9 +25,22 @@ env/
 # Benchmark output files (optional: keep directory)
 # benchmarks/*.csv
 
-# Database files (optional: comment out if fresh DB is preferred)
+# Database files
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
 database/*.db
-database/*.db-journal
-database/*.db-shm
-database/*.db-wal
 
+# Transient run outputs
+real_mosquitto_rekey_frames.csv
+
+# Local Mosquitto binary, certificates, keys, and credentials (TSK-02)
+broker/mosquitto_bin/
+certs/
+*.passwd
+*.acl
+*.key
+*.crt
+*.csr
+*.pem
