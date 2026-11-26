@@ -44,3 +44,7 @@ certs/
 *.crt
 *.csr
 *.pem
+
+# Local timestamped backups
+backup_*/
+

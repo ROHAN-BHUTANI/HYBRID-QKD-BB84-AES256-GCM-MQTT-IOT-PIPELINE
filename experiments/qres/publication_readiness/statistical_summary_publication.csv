@@ -1,0 +1,13 @@
+Architecture,Rate (Hz),Scenario,Total Frames,PDR (%),Dropped Packets,Mean Latency (ms),CI95 Latency (+/-),p50 Latency (ms),p95 Latency (ms),p99 Latency (ms),Max Rekey Stall (ms),Total Rekey Stalls,Degraded Frames
+Baseline A (Synchronous),10.0,Normal,100,100.0,0,103.122,29.148,0.0,324.112,398.61,416.05,33,0
+Baseline A (Synchronous),50.0,Eve_Jamming,100,71.0,29,158.677,60.283,0.0,734.897,771.308,1469.36,52,0
+Baseline A (Synchronous),50.0,Normal,100,100.0,0,104.503,29.668,0.0,365.65,393.761,431.78,33,0
+Baseline A (Synchronous),100.0,Normal,100,100.0,0,274.441,76.702,1.507,861.451,888.507,904.99,33,0
+Baseline B (Fixed FIFO),10.0,Normal,100,100.0,0,18.938,10.892,0.0,192.091,211.563,0.0,0,0
+Baseline B (Fixed FIFO),50.0,Eve_Jamming,100,48.0,52,18.738,13.308,0.85,132.97,200.1,0.0,0,0
+Baseline B (Fixed FIFO),50.0,Normal,100,78.0,22,37.881,16.447,0.0,199.235,238.852,0.0,0,0
+Baseline B (Fixed FIFO),100.0,Normal,100,30.0,70,18.349,21.786,1.784,33.189,250.411,0.0,0,0
+Candidate C (Enhanced Q-Res),10.0,Normal,100,100.0,0,1468.993,142.425,1210.805,2659.003,2751.818,0.0,0,97
+Candidate C (Enhanced Q-Res),50.0,Eve_Jamming,100,100.0,0,5505.416,458.189,6351.251,7926.204,7956.986,0.0,0,97
+Candidate C (Enhanced Q-Res),50.0,Normal,100,100.0,0,8001.836,860.143,8536.515,13553.117,14155.612,0.0,0,97
+Candidate C (Enhanced Q-Res),100.0,Normal,100,100.0,0,10209.716,859.311,12299.054,14615.724,14991.545,0.0,0,100

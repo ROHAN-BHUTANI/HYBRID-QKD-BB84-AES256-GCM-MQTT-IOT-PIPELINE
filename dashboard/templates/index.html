@@ -528,6 +528,66 @@
         </div>
     </div>
 
+    <!-- Section 3.5: Q-Res Autonomous Key Reservoir & Rate Matching Subsystem -->
+    <div class="card card-custom mb-4" style="border: 1px solid rgba(0, 240, 255, 0.35);">
+        <div class="card-header card-header-cyan d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-layers-half text-info me-2"></i><strong>Q-Res: Asynchronous Quantum Key Reservoir &amp; Rate Controller</strong></span>
+            <span class="badge bg-black text-info border border-info font-mono" id="qresStatusBadge">SUBSYSTEM: OPERATIONAL</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle);">
+                        <div class="text-secondary small fw-bold text-uppercase">Reservoir Occupancy</div>
+                        <div class="fs-4 fw-bold text-white mt-1 font-mono" id="qresOccupancy">-- / 20</div>
+                        <div class="progress mt-2" style="height: 6px; background: rgba(255,255,255,0.1);">
+                            <div class="progress-bar bg-info" id="qresOccupancyBar" role="progressbar" style="width: 50%;"></div>
+                        </div>
+                        <div class="text-secondary small mt-1" style="font-size: 0.72rem;">
+                            Watermarks: <span class="text-warning">B<sub>low</sub>=3</span> | <span class="text-success">B<sub>high</sub>=15</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle);">
+                        <div class="text-secondary small fw-bold text-uppercase">QKD Async Worker</div>
+                        <div class="fs-4 fw-bold text-info mt-1 font-mono" id="qresWorkerStatus">RUNNING</div>
+                        <div class="text-secondary small mt-2" style="font-size: 0.75rem;">
+                            Distilled: <strong class="text-white" id="qresWorkerDistilled">0</strong> | Aborts: <strong class="text-danger" id="qresWorkerAborts">0</strong>
+                        </div>
+                        <div class="text-secondary small" style="font-size: 0.72rem;">
+                            QBER: <span class="text-info" id="qresWorkerQber">0.00%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle);">
+                        <div class="text-secondary small fw-bold text-uppercase">Associative Key Store (AKS)</div>
+                        <div class="fs-4 fw-bold text-white mt-1 font-mono" id="qresAksActiveEpoch">EPOCH 1</div>
+                        <div class="text-secondary small mt-2" style="font-size: 0.75rem;">
+                            Lookups: <strong class="text-white" id="qresAksLookups">O(1) Direct</strong>
+                        </div>
+                        <div class="text-secondary small" style="font-size: 0.72rem;">
+                            Stored Keys: <span class="text-info" id="qresAksKeys">--</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="p-3 rounded" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-subtle);">
+                        <div class="text-secondary small fw-bold text-uppercase">Security Mode &amp; Rate</div>
+                        <div class="fs-4 fw-bold text-success mt-1 font-mono" id="qresSecMode">NORMAL_QUANTUM</div>
+                        <div class="text-secondary small mt-2" style="font-size: 0.75rem;">
+                            Demand Velocity: <strong class="text-white" id="qresDemandVelocity">-- keys/s</strong>
+                        </div>
+                        <div class="text-secondary small" style="font-size: 0.72rem;">
+                            Starvation Events: <span class="text-warning" id="qresStarvations">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Section 4: Academic Definitions & Real-Time Sensor Telemetry -->
     <div class="row g-4 mb-4">
         <!-- Live Environmental Telemetry Feed -->
@@ -859,11 +919,45 @@
         }
     }
 
+    async function fetchQResMetrics() {
+        try {
+            const res = await fetch('/api/qres/metrics');
+            const d = await res.json();
+            if (d.reservoir) {
+                const occ = d.reservoir.occupancy ?? 0;
+                const cap = d.reservoir.capacity ?? 20;
+                document.getElementById('qresOccupancy').innerText = `${occ} / ${cap}`;
+                const pct = Math.min(100, Math.round((occ / cap) * 100));
+                const bar = document.getElementById('qresOccupancyBar');
+                bar.style.width = `${pct}%`;
+                bar.className = occ <= 3 ? 'progress-bar bg-warning' : 'progress-bar bg-info';
+            }
+            if (d.worker) {
+                document.getElementById('qresWorkerStatus').innerText = d.worker.running ? (d.worker.paused ? 'PAUSED' : 'RUNNING') : 'STOPPED';
+                document.getElementById('qresWorkerDistilled').innerText = d.worker.total_successful ?? 0;
+                document.getElementById('qresWorkerAborts').innerText = (d.worker.aborted_qber ?? 0) + (d.worker.aborted_lhl ?? 0);
+                document.getElementById('qresWorkerQber').innerText = `${((d.worker.last_qber ?? 0) * 100).toFixed(2)}%`;
+            }
+            if (d.aks) {
+                document.getElementById('qresAksActiveEpoch').innerText = `EPOCH ${d.aks.active_epoch ?? 1}`;
+                document.getElementById('qresAksKeys').innerText = d.aks.total_keys_stored ?? 0;
+            }
+            if (d.rate_controller) {
+                const vel = d.rate_controller.estimated_demand_velocity_keys_per_sec ?? 0;
+                document.getElementById('qresDemandVelocity').innerText = `${vel.toFixed(1)} keys/s`;
+                document.getElementById('qresStarvations').innerText = d.rate_controller.starvation_count ?? 0;
+            }
+        } catch (e) {
+            console.debug("Q-Res metrics polling:", e);
+        }
+    }
+
     function refreshData() {
         fetchStats();
         fetchReadings();
         fetchAlerts();
         fetchLifecycle();
+        fetchQResMetrics();
     }
 
     // Auto-refresh every 3 seconds

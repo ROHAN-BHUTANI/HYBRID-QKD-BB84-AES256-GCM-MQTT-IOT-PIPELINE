@@ -76,10 +76,25 @@ class SimulatedBroker:
 
     @classmethod
     def reset_for_testing(cls):
-        """Clear all subscriptions. ONLY for use in automated tests."""
+        """Clear all subscriptions and queue. ONLY for use in automated tests."""
         with cls._lock:
             if cls._instance is not None:
                 cls._instance.subscribers.clear()
+                try:
+                    while not cls._instance.queue.empty():
+                        cls._instance.queue.get_nowait()
+                        cls._instance.queue.task_done()
+                except Exception:
+                    pass
+
+    @classmethod
+    def drain(cls, timeout: float = 2.0):
+        """Wait until all queued messages are processed with explicit timeout."""
+        if cls._instance is not None:
+            t0 = time.time()
+            while cls._instance.queue.unfinished_tasks > 0 and (time.time() - t0) < timeout:
+                time.sleep(0.005)
+            time.sleep(0.02)
 
 
 class BaseMQTTClient:

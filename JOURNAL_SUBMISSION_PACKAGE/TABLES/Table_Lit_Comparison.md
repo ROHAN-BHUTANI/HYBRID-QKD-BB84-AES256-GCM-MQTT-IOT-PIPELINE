@@ -1,0 +1,15 @@
+# Table Lit-Comp: Comprehensive Systematic Prior-Art Comparison Matrix
+
+| Ref | First Author & Year | Quantum Layer | Execution Environment | Error Reconciliation | Parity Leakage Accounted | Privacy Amplification | Finite-Key LHL Bounds | Symmetric Cipher | AEAD Mode | Nonce Strategy | MQTT Broker Transport | Rekeying Trigger | Stream Continuity | Open Tests |
+|:---|:---|:---|:---|:---|:---:|:---|:---:|:---|:---:|:---|:---|:---|:---:|:---:|
+| **P1** | Alshowkan et al. (2022) | Physical Entanglement | ORNL Fiber Testbed | Proprietary Hardware | Yes | Hardware Toeplitz | Pool Bounds | AES-128 GMAC | Auth Only | Monotonic Counter | Custom SCADA/MQTT | Pre-shared Pool | No In-Stream Rekey | None |
+| **P2** | Farooq et al. (2024) | Simulated BB84/B92 | Qiskit Aer | Basic Parity Sifting | No | Heuristic Truncation | None | ChaCha20 / AES | AEAD | Static / Undisclosed | WebSockets (Simulated) | Manual Session | Stream Paused | None |
+| **P3** | Aloun et al. (2026) | Simulated Network | SimPy / NetworkX | Simulated Model | No | Algorithmic Extraction | Heuristic | Adaptive (OTP/AES) | AEAD | Sim Timestamp | Simulated Topology | Adaptive FSM | Sim Transitions | Scripts |
+| **P4** | Rakshit et al. (2025) | None (Classical) | ESP32 / RPi 5 | N/A (Classical) | N/A | HKDF-SHA256 | N/A | AES-GCM (128/256) | AEAD | Counter + Timestamp | Mosquitto TCP | DSEKP Invocations | Continuous Header | Preprint |
+| **P5** | Rao et al. (2026) | Simulated BB84+QRNG | Gateway Hardware | Hamming Codes | No | Truncated SHA-3 | Heuristic | ASCON-128 / Kyber | AEAD | Timestamp + Salt | Mosquitto TLS | Periodic Timer | Stream Pauses | Closed |
+| **P6** | Kaganurmath (2023) | Simulated BB84/B92 | Qiskit Simulation | Parity Checks | No | SHA-256 Hash | None | AES-128-CBC | None | Fixed IV | In-Memory Channel | None | N/A (Single Key) | None |
+| **P7** | Sun et al. (2023) | Mathematical Model | Theory Only | Information Bound | Yes | Shannon Deduction | Bounds | AES-256-GCM | AEAD | Counter | CoAP / MQTT Model | Periodic Dynamic | Theoretical Model | Theory |
+| **P8** | Razzaq et al. (2021) | Basic BB84 Model | Python Script | None (Ideal) | No | Direct Bit Truncation | None | AES-128-ECB | None | None (ECB) | HiveMQ Public Broker | None | N/A (Single Key) | None |
+| **P9** | Perez-Pena (2024) | Synthetic QRNG Stream | Sensor Testbed | N/A (QRNG) | N/A | Matrix Mult | N/A | AES-256-CBC | None | Sequential IV | Mosquitto TCP | Fixed Timer | Stream Pauses | Paper |
+| **P10**| Soni & Sharma (2025) | Literature Survey | Survey (140+ papers)| Comprehensive Survey | N/A | Surveyed Methods | N/A | Multiple Ciphers | Surveyed | Surveyed Nonces | MQTT / CoAP / DDS | Surveyed KMS | Identified Gap | Survey |
+| **P11**| **Our Work (2026)** | **Simulated BB84** | **Qiskit Aer + OS Sockets** | **4-Pass Mod. Cascade** | **Yes** | **2-Universal Toeplitz** | **Rigorous** | **AES-256-GCM** | **AEAD** | **96-bit CSPRNG** | **Mosquitto TCP/TLS** | **Invocation ($M=3$)** | **Zero Loss In-Band** | **59 Tests** |

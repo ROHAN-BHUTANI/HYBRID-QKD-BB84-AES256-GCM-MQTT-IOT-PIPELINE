@@ -23,6 +23,35 @@ class CryptoUtils:
     """
     AES-256-GCM authenticated encryption and decryption handler.
     """
+    PROTOCOL_VERSION = "2.0"
+
+    @staticmethod
+    def build_canonical_aad(
+        device_id: str,
+        epoch: int,
+        key_id: str,
+        sec_mode: str,
+        seq: int,
+        protocol_version: str = "2.0",
+        root_epoch: Optional[int] = None,
+        root_key_id: Optional[str] = None,
+    ) -> bytes:
+        """
+        Builds unambiguous, length-prefixed canonical AAD for AES-GCM.
+        Prevents delimiter collision attacks and cryptographically binds all envelope
+        routing metadata into the GHASH authentication tag.
+        """
+        fields = [
+            protocol_version.encode("utf-8"),
+            device_id.encode("utf-8"),
+            str(epoch).encode("utf-8"),
+            key_id.encode("utf-8"),
+            sec_mode.encode("utf-8"),
+            str(seq).encode("utf-8"),
+            str(root_epoch if root_epoch is not None else -1).encode("utf-8"),
+            (root_key_id or "").encode("utf-8"),
+        ]
+        return b"".join(len(f).to_bytes(2, byteorder="big") + f for f in fields)
 
     @staticmethod
     def encrypt_payload(

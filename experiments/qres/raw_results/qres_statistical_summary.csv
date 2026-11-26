@@ -1,0 +1,7 @@
+Architecture,Rate (Hz),Total Frames,PDR (%),p50 Latency (ms),p95 Latency (ms),p99 Latency (ms),Jitter StdDev (ms),Rekey Stalls,Max Stall Duration (ms),Degraded Frames
+Baseline A (Stop-and-Wait),10.0,50,100.0,0.0,1.003,1.21,0.333,16,1173.6,0
+Baseline A (Stop-and-Wait),50.0,100,100.0,0.0,1.001,1.25,1.373,33,925.92,0
+Baseline A (Stop-and-Wait),100.0,100,100.0,0.52,1.203,1.486,1.238,33,911.95,0
+Candidate C (Q-Res),10.0,50,100.0,19.79,838.932,1149.461,276.966,0,0.0,6
+Candidate C (Q-Res),50.0,200,100.0,8841.214,13693.231,14737.604,4275.803,0,0.0,141
+Candidate C (Q-Res),100.0,100,100.0,12750.721,13866.267,14211.725,4547.146,0,0.0,70

@@ -1,0 +1,12 @@
+# Table Sec-Assump: Cryptographic and Operational Security Assumptions & Limitations
+
+| Dimension | Scope / Assumption | Technical Justification & Bound | Failure Mode / Boundary |
+|:---|:---|:---|:---|
+| **Quantum Layer** | Simulated Statevectors via IBM Qiskit Aer | Evaluates protocol dynamics, QBER response, and post-processing without physical optical fiber artifacts | Does not model detector dead time, dark count rates, or continuous-variable thermal dispersion |
+| **Classical Channel** | Authenticated Classical Channel | Required for BB84 basis sifting and Cascade parity exchange to prevent active man-in-the-middle manipulation | If unauthenticated, Eve can split communication via classical MITM; assumes pre-shared seed or PQC digital signature |
+| **Error Reconciliation** | Modified 4-Pass Cascade Algorithm | Parity leakage strictly tracked: leak_EC = sum of revealed bits. Corrects error rates up to QBER <= 11% | Beyond 11%, protocol aborts deterministically; double-counting avoided by tracking unique parity disclosures |
+| **Privacy Amplification** | 2-Universal Toeplitz Hashing over GF(2) | Leftover Hash Lemma ensures information-theoretic security against Eve: l = m[1 - h_2(QBER)] - leak_EC - 2*log_2(1/eps_sec) | Finite-key bound constraint: N=1536 operates up to lambda <= 0.035; lambda=0.05 requires N=2048; lambda=0.08 requires N=3072 |
+| **Symmetric Cipher** | NIST SP 800-38D AES-256-GCM | Authenticated Encryption with Associated Data (AEAD); provides IND-CCA2 confidentiality and INT-CTXT integrity | Nonce reuse catastrophically breaks GHASH authenticity; eliminated via 96-bit CSPRNG per packet + M=3 rekeying |
+| **Key Lifecycle** | Invocation Bounding (M=3) & Dual-Key Window | Limits key exposure to exactly 3 messages before autonomous rollover; receiver dual-key window tolerates out-of-order in-flight frames | Forward secrecy is bounded per 3-message epoch; requires secure volatile memory zeroization upon retirement |
+| **Transport Security** | Native Eclipse Mosquitto v2.0.18 | Real OS TCP/IP and TLS sockets; QoS 1 PUBACK guarantees message delivery over lossy channels | Broker is untrusted for data confidentiality (payload encrypted end-to-end); broker availability is relied upon |
+| **Endpoint Hardware** | Trusted Node Boundary | Assumes IoT microcontroller and Cloud Server internal memory are not compromised by rootkits or cold-boot attacks | If endpoint RAM is physically compromised, active symmetric keys can be extracted; hardware enclave (TEE) advised |

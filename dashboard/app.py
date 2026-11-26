@@ -212,6 +212,67 @@ def send_reading():
     })
 
 
+# ------------------------------------------------------------------------------
+# Q-Res Architecture Subsystem Integration (Milestone 8)
+# ------------------------------------------------------------------------------
+qres_reservoir = None
+qres_aks = None
+qres_rate_ctrl = None
+qres_worker = None
+qres_sensor = None
+
+
+def init_qres_subsystem():
+    global qres_reservoir, qres_aks, qres_rate_ctrl, qres_worker, qres_sensor
+    if qres_reservoir is None:
+        from qkd.reservoir import QuantumKeyReservoir
+        from qkd.rate_controller import AdaptiveRateController
+        from cloud_receiver.aks import AssociativeKeyStore
+        from qkd.async_worker import AsyncQKDWorker
+        from iot_client.sensor_qres import IoTSensorClientQRes
+
+        qres_reservoir = QuantumKeyReservoir(capacity=20, b_low=3, b_high=15)
+        qres_rate_ctrl = AdaptiveRateController(base_b_low=3, base_b_high=15, max_capacity=20)
+        qres_aks = AssociativeKeyStore(max_retained_epochs=50)
+
+        def on_worker_key(rec):
+            qres_aks.register_key(rec.epoch, rec.key_id, rec.key_bytes)
+            qres_rate_ctrl.record_key_generation()
+
+        qres_worker = AsyncQKDWorker(
+            reservoir=qres_reservoir,
+            key_delivery_callback=on_worker_key,
+            worker_id="DashboardWorker",
+        )
+        qres_worker.start()
+
+        qres_sensor = IoTSensorClientQRes(
+            reservoir=qres_reservoir,
+            device_id="IOT-DASHBOARD-QRES",
+            rate_controller=qres_rate_ctrl,
+        )
+
+
+@app.route("/api/qres/metrics")
+def get_qres_metrics():
+    """Exposes real-time Q-Res reservoir, rate controller, and worker telemetry."""
+    init_qres_subsystem()
+    res_m = qres_reservoir.get_metrics()
+    rate_m = qres_rate_ctrl.get_metrics()
+    aks_m = qres_aks.get_metrics()
+    worker_m = qres_worker.get_metrics()
+    sensor_m = qres_sensor.get_metrics() if qres_sensor else {}
+
+    return jsonify({
+        "status": "OPERATIONAL",
+        "reservoir": res_m,
+        "rate_controller": rate_m,
+        "aks": aks_m,
+        "worker": worker_m,
+        "sensor": sensor_m,
+    })
+
+
 if __name__ == "__main__":
     init_pipeline()
     print(f"Starting Flask Dashboard on http://{config.DASHBOARD_HOST}:{config.DASHBOARD_PORT}")

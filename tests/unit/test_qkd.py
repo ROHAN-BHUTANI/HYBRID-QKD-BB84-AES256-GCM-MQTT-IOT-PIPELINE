@@ -133,10 +133,14 @@ def test_bb84_simulator_clean():
 
 
 def test_bb84_simulator_with_eve():
-    """Verify end-to-end BB84 with Eve triggers QBER threshold abort."""
+    """Verify end-to-end BB84 with Eve triggers QBER threshold abort.
+    Uses standard protocol size N=1536 (matching test_bb84_simulator_clean)
+    so sample size (~192 bits) provides statistically robust QBER estimation
+    around the theoretical 25% intercept-resend error rate without finite-sample abort flakiness.
+    """
     sim = BB84Simulator()
-    res = sim.run(num_qubits=512, enable_eve=True, eve_prob=1.0)
-    # Full intercept-resend induces expected ~25% error
+    res = sim.run(num_qubits=1536, enable_eve=True, eve_prob=1.0)
+    # Full intercept-resend induces expected ~25% error, well above 11% abort threshold
     assert res.qber > 0.11
     assert res.is_valid is False
     assert res.alice_key is None
