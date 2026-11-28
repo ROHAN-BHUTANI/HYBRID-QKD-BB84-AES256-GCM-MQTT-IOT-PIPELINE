@@ -12,7 +12,7 @@
 │  PHASE 1: Project Audit & Literature Review (COMPLETE)      │
 │  - Systematic review of 32 verified peer-reviewed papers   │
 │  - Gap analysis & formal research gap decision              │
-│  - Audit report: PROJECT_CURRENT_STATE_AUDIT.md             │
+│  - Audit report: research-log/PROJECT_CURRENT_STATE_AUDIT.md             │
 └──────────────────────────────┬──────────────────────────────┘
                                │
                                ▼
@@ -55,7 +55,7 @@
 │  PHASE 6: Publication Manuscript Preparation                │
 │  - IEEE conference/journal formatted LaTeX manuscript       │
 │  - BibTeX database with complete verified DOIs              │
-│  - PAPER_SUBMISSION_READINESS_REPORT.md                     │
+│  - research-log/PAPER_SUBMISSION_READINESS_REPORT.md                     │
 └─────────────────────────────────────────────────────────────┘
 ```
 
